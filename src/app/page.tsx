@@ -1,65 +1,97 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEvents } from "@/hooks/useEvents";
+import { EventCard } from "@/components/event/EventCard";
+import {
+  LoadingSpinner,
+  EmptyState,
+  ErrorState,
+} from "@/components/common/index";
+import { Ticket, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useState, useMemo } from "react";
+
+export default function HomePage() {
+  const { data: events, isLoading, isError, error } = useEvents();
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    if (!events) return [];
+    if (!query.trim()) return events;
+    const q = query.toLowerCase();
+    return events.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.venue.toLowerCase().includes(q) ||
+        e.description?.toLowerCase().includes(q),
+    );
+  }, [events, query]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="container mx-auto px-4 py-10 max-w-6xl">
+      {/* Hero header */}
+      <div className="mb-10 space-y-4">
+        <div className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">
+          <Ticket className="h-3 w-3" />
+          Live events
+        </div>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          Find &amp; book your{" "}
+          <span className="text-violet-600">perfect seat</span>
+        </h1>
+        <p className="text-muted-foreground max-w-xl">
+          Browse upcoming events, pick your seats on an interactive grid, and
+          confirm your booking in under a minute.
+        </p>
+
+        {/* Search */}
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Search events or venues…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* States */}
+      {isLoading && <LoadingSpinner label="Fetching events…" />}
+
+      {isError && (
+        <ErrorState
+          message={
+            (error as any)?.response?.data?.message ??
+            "Failed to load events. Please try again."
+          }
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+      )}
+
+      {!isLoading && !isError && filtered.length === 0 && (
+        <EmptyState
+          title={query ? "No events match your search" : "No events available"}
+          description={
+            query
+              ? "Try different keywords."
+              : "Check back soon for upcoming events."
+          }
+        />
+      )}
+
+      {/* Grid */}
+      {!isLoading && !isError && filtered.length > 0 && (
+        <>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Showing {filtered.length} event{filtered.length !== 1 ? "s" : ""}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((event) => (
+              <EventCard key={event._id} event={event} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
